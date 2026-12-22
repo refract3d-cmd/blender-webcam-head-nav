@@ -1,0 +1,8 @@
+# Python bytecode (regenerated automatically)
+__pycache__/
+*.py[cod]
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
