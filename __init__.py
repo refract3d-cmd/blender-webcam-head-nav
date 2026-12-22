@@ -18,7 +18,7 @@ Requirements: opencv-python and mediapipe installed into Blender's Python
 
 bl_info = {
     "name": "Webcam Head Nav",
-    "author": "StrataEnv",
+    "author": "refract3d-cmd",
     "version": (1, 0, 0),
     "blender": (5, 3, 0),
     "location": "View3D > Sidebar (N) > Head Nav",

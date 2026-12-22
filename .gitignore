@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 
+# crash log written next to the source by the update-loop guard
+error_log.txt
+
 # OS / editor junk
 .DS_Store
 Thumbs.db

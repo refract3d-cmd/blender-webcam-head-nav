@@ -57,11 +57,6 @@ HAND_RING_TIP = 16
 HAND_PINKY_MCP = 17
 HAND_PINKY_TIP = 20
 
-# Distal joints averaged into one stable reference per finger for the
-# tracked hand-plane triangle vertices. Averaging the joints beyond each
-# knuckle cancels per-landmark noise and yields a larger triangle
-# (better angular resolution) than the knuckles alone, which the user
-# found twitchy when opening/closing the hand (2026-12-22).
 # Tracked-plane vertices: the three knuckles (MCP joints). Knuckles sit on
 # the palm side and barely move while fingers open/close, so the plane
 # stays stable through the activation motion; the distal-tip averages
@@ -199,13 +194,19 @@ class HeadTracker:
 
     def stop(self):
         self.running = False
-        if self._thread is not None:
-            self._thread.join(timeout=2.0)
-            self._thread = None
-        if self._hand_thread is not None:
-            # join before the models are closed underneath the thread
-            self._hand_thread.join(timeout=2.0)
-            self._hand_thread = None
+        # Wait for REAL death before closing the models: a timed join that
+        # expires would leave a thread inside detect_for_video / cap.read
+        # while _cleanup_media closes the C++ objects underneath it (a
+        # use-after-free crash, not a Python exception). The 5 s cap keeps
+        # a wedged driver from hanging stop forever; both threads are
+        # daemons and re-check `running` every iteration.
+        for th in (self._thread, self._hand_thread):
+            if th is not None:
+                deadline = time.time() + 5.0
+                while th.is_alive() and time.time() < deadline:
+                    th.join(0.1)
+        self._thread = None
+        self._hand_thread = None
         self._cleanup_media()
 
     def _cleanup_media(self):
@@ -442,6 +443,11 @@ class HeadTracker:
         with self._lock:
             raw = dict(self._raw)
             neutral = dict(self._neutral) if self._neutral else None
+        # `detected` is latched on in _loop and never unset there; derive
+        # it with a recency check so a lost face (or a restart with nobody
+        # in frame) reads as not detected instead of staying sticky.
+        raw["detected"] = (raw["detected"]
+                           and (time.time() - raw["last_seen"]) < 0.6)
         if neutral is None:
             return raw
         # Position: project the bridge-point delta onto the NEUTRAL head
